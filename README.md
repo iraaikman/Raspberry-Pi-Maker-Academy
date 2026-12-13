@@ -1,6 +1,9 @@
 # Maker Academy: Raspberry Pi & ESP32 (v1.1, Dec 2026)
 
 A free, fully offline, interactive course from absolute beginner to advanced.
+
+**Try it online:** https://iraaikman.github.io/Raspberry-Pi-Maker-Academy/
+
 The whole course is one file: `dist/Maker-Academy.html`. Open it in any modern browser
 (Chrome, Edge, Firefox, Safari) on any device. No internet, no account, no AI service needed.
 
@@ -23,6 +26,7 @@ The whole course is one file: `dist/Maker-Academy.html`. Open it in any modern b
 
 ## Editing the course
 Everything is plain text. Edit, then run `python3 build.py` (needs Python 3 and Node.js).
+Commit and push to `main`: the GitHub Pages site updates itself from `dist/Maker-Academy.html`.
 
 | File | What it holds |
 |---|---|
