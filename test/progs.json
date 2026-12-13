@@ -1,0 +1,22 @@
+[
+{"name":"blink","board":"esp32","code":"from machine import Pin\nimport time\n\nled = Pin(2, Pin.OUT)\nwhile True:\n    led.value(not led.value())\n    time.sleep(0.2)\n","stopAfter":900},
+{"name":"for+fstring","board":"esp32","code":"from machine import Pin\nfrom time import sleep\nred = Pin(4, Pin.OUT)\nfor i in range(3):\n    red.on()\n    sleep(0.05)\n    red.off()\n    sleep(0.05)\n    print(f\"Blink {i+1} of 3, {0.5:.2f}\")\nprint('done', True, None, [1,2])\n"},
+{"name":"button pullup","board":"esp32","code":"from machine import Pin\nimport time\nbtn = Pin(14, Pin.IN, Pin.PULL_UP)\nled = Pin(4, Pin.OUT)\nwhile True:\n    if btn.value() == 0:\n        led.on()\n    else:\n        led.off()\n    time.sleep_ms(20)\n","press":300,"release":600,"stopAfter":900},
+{"name":"floating","board":"esp32","code":"from machine import Pin\nbtn = Pin(14, Pin.IN)\nprint(btn.value())\n"},
+{"name":"flash pin","board":"esp32","code":"from machine import Pin\nled = Pin(7, Pin.OUT)\n"},
+{"name":"input only","board":"esp32","code":"from machine import Pin\n\nled = Pin(35, Pin.OUT)\n"},
+{"name":"pwm fade+adc","board":"esp32","code":"from machine import Pin, PWM, ADC\nimport time\npot = ADC(Pin(34))\npot.atten(ADC.ATTN_11DB)\nled = PWM(Pin(16), freq=1000)\nfor d in range(0, 65536, 16384):\n    led.duty_u16(d)\n    time.sleep(0.02)\nprint(pot.read(), pot.read_u16())\n"},
+{"name":"missing colon","board":"esp32","code":"from machine import Pin\nx = 1\nif x == 1\n    print(x)\n"},
+{"name":"name err","board":"esp32","code":"led = Pin(2, Pin.OUT)\n"},
+{"name":"user func + irq","board":"esp32","code":"from machine import Pin\nled = Pin(4, Pin.OUT)\ncount = 0\ndef pressed(pin):\n    global count\n    count += 1\n    led.value(not led.value())\n    print('presses:', count)\nbtn = Pin(14, Pin.IN, Pin.PULL_UP)\nbtn.irq(trigger=Pin.IRQ_FALLING, handler=pressed)\n","press":300,"release":500,"stopAfter":900},
+{"name":"keyboardinterrupt cleanup","board":"esp32","code":"from machine import Pin\nimport time\nled = Pin(4, Pin.OUT)\ntry:\n    while True:\n        led.on()\n        time.sleep(0.1)\nexcept KeyboardInterrupt:\n    led.off()\n    print('Stopped cleanly')\n","stopAfter":400},
+{"name":"pi led button","board":"pi","code":"from gpiozero import LED, Button\nfrom signal import pause\nled = LED(17)\nbutton = Button(26)\nbutton.when_pressed = led.on\nbutton.when_released = led.off\npause()\n","press":300,"release":600,"stopAfter":900},
+{"name":"pi blink bg","board":"pi","code":"from gpiozero import LED\nled = LED(27)\nled.blink(on_time=0.1, off_time=0.1)\n","stopAfter":700},
+{"name":"pi pin in use","board":"pi","code":"from gpiozero import LED\na = LED(17)\nb = LED(17)\n"},
+{"name":"pi wait_for_press","board":"pi","code":"from gpiozero import LED, Button\nfrom time import sleep\nled = PWMLED(22)\n","stopAfter":300},
+{"name":"pi pwm + mcp","board":"pi","code":"from gpiozero import PWMLED, MCP3008, Button\nfrom time import sleep\nled = PWMLED(22)\npot = MCP3008(channel=0)\nb = Button(26)\nb.wait_for_press()\nfor i in range(3):\n    led.value = pot.value\n    print(f'{pot.value:.2f}', b.is_pressed)\n    sleep(0.05)\n","press":200,"stopAfter":900},
+{"name":"machine on pi","board":"pi","code":"from machine import Pin\n"},
+{"name":"network","board":"esp32","code":"import network\n"},
+{"name":"elif/while cond/break","board":"esp32","code":"n = 0\nwhile n < 100:\n    n += 7\n    if n > 30:\n        break\n    elif n % 2 == 0:\n        print('even', n)\n    else:\n        print('odd', n // 2)\nprint('end', n)\n"},
+{"name":"indent err","board":"esp32","code":"x = 1\n  print(x)\n"}
+]

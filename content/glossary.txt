@@ -1,0 +1,67 @@
+3.3 V logic :: Both the ESP32 and Raspberry Pi treat about 3.3 V as HIGH and 0 V as LOW. Their pins must never receive 5 V.
+Active-low :: A signal that means "on" when it is LOW (0 V). Buttons wired to GND with a pull-up are active-low: pressed reads 0.
+ADC :: Analog-to-digital converter. Measures a voltage and returns a number. The ESP32 has one built in; the Pi needs a chip such as the MCP3008.
+Anode :: The positive (+) leg of an LED or diode; the longer leg on an LED.
+apt :: The Raspberry Pi OS package manager. `sudo apt update` then `sudo apt install <name>`.
+asyncio :: A Python library for running several tasks that take turns while waiting, without threads.
+Baud rate :: The speed of a UART serial link, in bits per second (e.g. 9600, 115200). Both ends must match.
+BCM numbering :: The GPIO numbers used in Raspberry Pi code (e.g. GPIO17), as opposed to physical pin positions.
+Bounce :: The rapid on/off chatter of switch contacts for a few milliseconds when pressed or released.
+Breadboard :: A board for building circuits without soldering. Columns of 5 holes are connected; rails run along the edges.
+Broker :: The MQTT server that receives published messages and delivers them to subscribers. Mosquitto is a popular one.
+Callback :: A function you hand to a library to be called later, such as `button.when_pressed = led.on`.
+Cathode :: The negative (−) leg of an LED or diode; the shorter leg, by the flat edge.
+Current :: The flow of electric charge, measured in amps (A) or milliamps (mA).
+DAC :: Digital-to-analog converter. Outputs a real voltage set by a number. Classic ESP32: GPIO25 and GPIO26.
+Datasheet :: The manufacturer's technical document for a part: voltages, currents, pinout and behaviour.
+Debounce :: Ignoring switch bounce so one press counts once, using short waits or timestamps.
+Deep sleep :: An ESP32 mode drawing microamps; the chip wakes on a timer or pin and restarts its program.
+DHT22 :: A low-cost temperature and humidity sensor with a single data wire.
+Duty cycle :: The percentage of time a PWM signal is on.
+ESP-IDF :: Espressif's official C/C++ development framework for ESP32 chips.
+ESP32 :: A low-cost microcontroller from Espressif with built-in Wi-Fi and Bluetooth.
+ESPHome :: A tool that builds ESP32 firmware from a YAML configuration file, often used with Home Assistant.
+f-string :: A Python string starting with f, where {expressions} are calculated and inserted: f"Temp: {t}".
+Firmware :: The program stored in a microcontroller's flash memory.
+Flash memory :: Non-volatile storage that keeps data with power off. The ESP32 stores your program and files there.
+Floating :: An input pin connected to nothing, which reads random values. Fix it with a pull-up or pull-down resistor.
+Flyback diode :: A diode across a motor or relay coil that absorbs the voltage spike when it is switched off.
+Forward voltage (Vf) :: The voltage an LED drops when lit: about 2 V for red, about 3 V for blue and white.
+FreeRTOS :: The real-time operating system running underneath ESP32 programs; it schedules tasks across both cores.
+gpiozero :: The beginner-friendly Python library for Raspberry Pi GPIO. Works on all models including the Pi 5.
+GND (ground) :: The 0 V reference point of a circuit. Connected boards must share ground.
+GPIO :: General Purpose Input/Output: pins your code can switch on and off or read.
+Hex (hexadecimal) :: Base-16 numbers, written with 0x, using digits 0–9 and A–F. One hex digit is 4 bits.
+I2C :: A two-wire bus (SDA, SCL) connecting many devices, each with an address.
+Interrupt (IRQ) :: A hardware signal that runs a handler function immediately when a pin changes.
+journalctl :: The Linux command to read logs collected by systemd, e.g. `journalctl -u myservice -f`.
+Level shifter :: A circuit that safely converts signals between 3.3 V and 5 V.
+MCP3008 :: An 8-channel, 10-bit ADC chip that adds analog inputs to a Raspberry Pi over SPI.
+Microcontroller :: A small computer on a single chip that runs one program, with no full operating system.
+MicroPython :: A lean implementation of Python 3 for microcontrollers.
+MOSFET :: A transistor that acts as an electronic switch, used to control motors and other big loads from a GPIO pin.
+mpremote :: A command-line tool for copying files to, and installing packages on, MicroPython boards.
+MQTT :: A lightweight publish/subscribe messaging protocol widely used in IoT.
+NeoPixel (WS2812) :: An addressable RGB LED; many can be chained and controlled with one data wire.
+Ohm's law :: V = I × R. Voltage equals current times resistance.
+OTA :: Over-the-air update: installing new firmware over the network.
+Potentiometer :: A knob-adjustable resistor; with three legs it works as an adjustable voltage divider.
+Pull-up resistor :: A resistor that holds an input HIGH until something pulls it LOW. The ESP32 and Pi have internal ones.
+PWM :: Pulse-width modulation: switching a pin rapidly so its average output acts like a partial voltage.
+REPL :: Read-Eval-Print Loop: the >>> prompt where you type Python and it runs immediately.
+Resistance :: Opposition to current, measured in ohms (Ω).
+Retained message :: An MQTT message the broker keeps and sends to future subscribers of that topic.
+Servo :: A motor that turns to a set angle, controlled by a 50 Hz pulse of about 1–2 ms.
+Short circuit :: A near-zero-resistance path from power to ground, causing dangerous current.
+SPI :: A fast bus using clock, two data lines, and a chip-select per device.
+SQLite :: A complete database stored in a single file, built into Python.
+SSH :: Secure Shell: a secure way to use a computer's command line over the network.
+Strapping pin :: An ESP32 pin whose level at power-up sets boot behaviour (GPIO 0, 2, 5, 12, 15). Use with care.
+sudo :: Runs a Linux command as the administrator.
+systemd :: The Linux service manager that starts programs at boot and restarts them if they crash.
+Topic :: The address of an MQTT message, such as home/kitchen/temperature.
+UART :: Serial communication between two devices using TX and RX lines (crossed) plus ground.
+Virtual environment (venv) :: A private folder of Python packages for one project.
+Voltage :: Electrical "pressure", measured in volts (V).
+Voltage divider :: Two resistors that output a fraction of the input voltage: Vout = Vin × R2 ÷ (R1 + R2).
+Watchdog timer :: A hardware timer that resets the board if the program stops "feeding" it.
