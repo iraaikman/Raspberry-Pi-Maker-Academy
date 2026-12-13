@@ -1,4 +1,4 @@
-# Maker Academy: Raspberry Pi & ESP32 (v1.0, Dec 2026)
+# Maker Academy: Raspberry Pi & ESP32 (v1.1, Dec 2026)
 
 A free, fully offline, interactive course from absolute beginner to advanced.
 The whole course is one file: `dist/Maker-Academy.html`. Open it in any modern browser
@@ -13,6 +13,14 @@ The whole course is one file: `dist/Maker-Academy.html`. Open it in any modern b
 - Troubleshooting decision trees, a 67-term glossary, XP, badges and a printable certificate
 - Progress saves in the browser; learners can export/import a backup file
 
+## What's new in 1.1
+- Animated hero scene, ambient background and smoother page transitions
+- Learning map lights up as lessons are completed; level progress bars and badges on the map
+- Celebrations: sparks on correct answers, confetti for lessons and labs, a level-up badge dialog, XP that flies to the header
+- Reading progress bar on lessons and a "pick up where you left off" card
+- Quick search (Ctrl/⌘ K or /) across lessons, tools, troubleshooters and glossary terms
+- All motion switches off when the device asks for reduced motion
+
 ## Editing the course
 Everything is plain text. Edit, then run `python3 build.py` (needs Python 3 and Node.js).
 
@@ -24,6 +32,7 @@ Everything is plain text. Edit, then run `python3 build.py` (needs Python 3 and 
 | `src/trees.js` | Troubleshooting trees |
 | `src/sim.js` | The Python-subset interpreter and virtual hardware |
 | `src/widgets.js` | Interactive tools and diagrams |
+| `src/fx.js` | Decorative effects: sparks, confetti, XP flights, celebrations (respects reduced motion) |
 | `src/engine.js`, `src/style.css`, `src/shell.html` | App shell, design |
 
 Lesson format:

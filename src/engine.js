@@ -15,7 +15,12 @@
   };
   let S = Object.assign({ done: {}, quiz: {}, labs: {}, checks: {}, xp: 0, name: '', last: null, theme: null, scale: 1 }, store.load());
   const save = () => store.save(S);
-  const addXP = (n, why) => { S.xp += n; save(); toast('+' + n + ' XP · ' + why); renderHeader(); };
+  const FX = window.FX;
+  let flights = 0; // XP chips still flying to the header; the counter waits for them
+  const addXP = (n, why, from) => {
+    S.xp += n; save(); toast('+' + n + ' XP · ' + why);
+    flights++; FX.flyXP(from, '+' + n + ' XP', $('#hdr-stats .xp'), () => { flights = Math.max(0, flights - 1); renderHeader(true); });
+  };
 
   /* ---------------- course index ---------------- */
   const lessons = []; C.levels.forEach((lv, li) => lv.lessons.forEach((l, i) => { l.level = li; l.num = li + '.' + (i + 1); l.lv = lv; lessons.push(l); }));
@@ -23,6 +28,24 @@
   const levelDone = (lv) => lv.lessons.every((l) => S.done[l.id]);
   const pct = () => Math.round(lessons.filter((l) => S.done[l.id]).length / lessons.length * 100);
   const nextLesson = () => lessons.find((l) => !S.done[l.id]);
+  const labsTotal = lessons.reduce((a, l) => a + (l.labs ? l.labs.length : 0), 0);
+  const quizTotal = lessons.reduce((a, l) => a + (l.quiz ? l.quiz.length : 0), 0);
+  const TOOLS = [
+    ['sandbox:esp32', '⚡', 'ESP32 workbench', 'Free-play simulator: LEDs, button, potentiometer, logic analyzer.'],
+    ['sandbox:pi', '🍓', 'Raspberry Pi workbench', 'Free-play gpiozero simulator.'],
+    ['pinoutPi', '📍', 'Pi GPIO header map', 'Every pin of the 40-pin header, explained.'],
+    ['pinsEsp32', '🧭', 'ESP32 pin picker', 'Which pins are safe for what.'],
+    ['terminal', '⌨️', 'Linux terminal practice', 'A safe pretend Pi to learn the command line.'],
+    ['ohm', 'Ω', "Ohm's law", 'Solve voltage, current or resistance.'],
+    ['ledcalc', '💡', 'LED resistor', 'Pick the right resistor every time.'],
+    ['colorcode', '🎨', 'Resistor colour code', 'Read the stripes.'],
+    ['breadboard', '🔌', 'Breadboard explorer', 'See which holes are connected.'],
+    ['divider', '➗', 'Voltage divider', 'Safely bring 5 V signals down to 3.3 V.'],
+    ['pwm', '〰️', 'PWM visualiser', 'How fast switching fakes analog.'],
+    ['binary', '🔢', 'Bits & bytes', 'Binary, decimal, hex.'],
+    ['mqtt', '📡', 'MQTT playground', 'Topics, wildcards, retained messages.'],
+    ['power', '🔋', 'Battery life', 'Estimate how long a sensor will last.'],
+  ];
 
   /* ---------------- theme & scale ---------------- */
   function applyPrefs() {
@@ -83,7 +106,11 @@
       if (w === 'lab') {
         const lab = ctx.labs[+a || 0]; if (!lab) return;
         lab.id = ctx.id + '-lab' + (+a || 0);
-        lab.onPass = () => { if (!S.labs[lab.id]) { S.labs[lab.id] = true; save(); addXP(50, 'lab complete'); } };
+        lab.onPass = () => {
+          const from = e.querySelector('.lab-status') || e;
+          FX.burstAt(from, { count: 40 }); FX.confetti({ count: 60 });
+          if (!S.labs[lab.id]) { S.labs[lab.id] = true; save(); addXP(50, 'lab complete', from); }
+        };
         return window.Sim.mount(e, lab);
       }
       if (w === 'sandbox') return window.Sim.mount(e, { board: a || 'esp32', id: 'sandbox-' + (a || 'esp32'), starter: a === 'pi' ? SANDBOX_PI : SANDBOX_ESP });
@@ -95,46 +122,106 @@
   const SANDBOX_PI = '# Free play: a Raspberry Pi with LEDs on GPIO 17, 27, 22,\n# a button on GPIO26 and a potentiometer on an MCP3008 (channel 0).\nfrom gpiozero import LED, PWMLED, Button, MCP3008\nfrom signal import pause\n\nled = LED(17)\nbutton = Button(26)\n\nbutton.when_pressed = led.toggle\npause()\n';
 
   /* ---------------- header & nav ---------------- */
-  function renderHeader() {
-    const p = pct();
-    $('#hdr-stats').innerHTML = `<span class="xp" title="Experience points">⚡ ${S.xp} XP</span><span class="ring" style="--p:${p}" title="${p}% complete" aria-label="${p}% of course complete"><span>${p}%</span></span>`;
+  let shownXP = S.xp;
+  function renderHeader(bump) {
+    const p = pct(); const hs = $('#hdr-stats');
+    if (!hs.firstChild) hs.innerHTML = `<span class="xp" title="Experience points"><span aria-hidden="true">⚡</span><b class="xpn">${S.xp}</b> XP</span><span class="ring" role="img"><span class="ringn"></span></span>`;
+    const ring = $('.ring', hs); ring.style.setProperty('--p', p); ring.title = p + '% complete'; ring.setAttribute('aria-label', p + '% of course complete'); $('.ringn', hs).textContent = p + '%';
+    if (flights === 0 && shownXP !== S.xp) {
+      FX.countUp($('.xpn', hs), shownXP, S.xp, 700); shownXP = S.xp;
+      if (bump) { const x = $('.xp', hs); x.classList.remove('bump'); void x.offsetWidth; x.classList.add('bump'); }
+    }
   }
   function setNav(route) { $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.r === route)); }
 
   /* ---------------- pages ---------------- */
   function home() {
     const nxt = nextLesson(); const started = Object.keys(S.done).length > 0;
+    let lead;
+    if (started && nxt) {
+      const lv = nxt.lv; const d = lv.lessons.filter((l) => S.done[l.id]).length;
+      lead = `<a class="resume" href="#/lesson/${nxt.id}" style="--lc:${lv.color}"><span class="l-num">${nxt.num}</span><span><small>Pick up where you left off · Level ${nxt.level}</small><strong>${nxt.title}</strong><span class="fs">${d} of ${lv.lessons.length} done in ${lv.title} · ${nxt.mins} min${nxt.labs && nxt.labs.length ? ' · 🧪 lab' : ''}</span><span class="rbar"><i style="width:${Math.round(d / lv.lessons.length * 100)}%"></i></span></span><span class="go" aria-hidden="true">→</span></a>`;
+    } else if (!started) {
+      lead = `<section class="how">
+        <div class="card spot"><span class="how-i" aria-hidden="true">📘</span><b><em>1</em>Learn it</b><p>Short lessons with diagrams and interactive tools.</p></div>
+        <div class="card spot"><span class="how-i" aria-hidden="true">🧪</span><b><em>2</em>Try it</b><p>Code runs instantly on a virtual ESP32 or Pi, with real error messages.</p></div>
+        <div class="card spot"><span class="how-i" aria-hidden="true">🔧</span><b><em>3</em>Build it</b><p>Step-by-step checklists for real hardware.</p></div>
+        <div class="card spot"><span class="how-i" aria-hidden="true">🏅</span><b><em>4</em>Prove it</b><p>Quizzes, labs, XP and a certificate.</p></div>
+      </section>`;
+    } else lead = '';
     app.innerHTML = `
       <section class="hero">
         <div class="hero-txt">
           <p class="eyebrow">Free · Offline · No account needed</p>
-          <h1 tabindex="-1">Learn Raspberry Pi &amp; ESP32<br><span class="grad">from first spark to real systems</span></h1>
-          <p class="lead">${C.lessonsCount} hands-on lessons across 7 levels. Write real code and run it on the built-in virtual workbench before you own any hardware. Then build it for real.</p>
+          <h1 tabindex="-1"><span class="nw">Learn Raspberry Pi &amp; ESP32</span><br> <span class="grad">from first <span class="spark-word">spark</span> to real systems</span></h1>
+          <p class="lead">${C.lessonsCount} hands-on lessons across ${C.levels.length} levels. Write real code and run it on the built-in virtual workbench before you own any hardware. Then build it for real.</p>
           <div class="hero-cta">${nxt ? `<a class="btn primary lg" href="#/lesson/${nxt.id}">${started ? 'Continue: ' + nxt.num + ' ' + nxt.title : 'Start lesson 0.1 →'}</a>` : `<a class="btn primary lg" href="#/me">🎓 Get your certificate</a>`}<a class="btn ghost lg" href="#/tools">Open the workbench</a></div>
+          <div class="hero-stats"><span><b data-count="${C.lessonsCount}">${C.lessonsCount}</b>lessons</span><span><b data-count="${labsTotal}">${labsTotal}</b>coding labs</span><span><b data-count="${TOOLS.length}">${TOOLS.length}</b>tools</span><span><b data-count="${quizTotal}">${quizTotal}</b>quiz questions</span></div>
         </div>
-        <div class="hero-art" aria-hidden="true">${heroArt()}</div>
+        <div class="hero-art tilt" aria-hidden="true">${heroArt()}</div>
       </section>
-      <section class="how">
-        <div class="card"><b>1 · Learn it</b><p>Short lessons with diagrams and interactive tools.</p></div>
-        <div class="card"><b>2 · Try it</b><p>Code runs instantly on a virtual ESP32 or Pi, with real error messages.</p></div>
-        <div class="card"><b>3 · Build it</b><p>Step-by-step checklists for real hardware.</p></div>
-        <div class="card"><b>4 · Prove it</b><p>Quizzes, labs, XP and a certificate.</p></div>
-      </section>
+      ${lead}
       <h2 class="map-h">Your learning map</h2>
       <div class="map">${C.levels.map((lv, li) => {
-        const d = lv.lessons.filter((l) => S.done[l.id]).length;
-        return `<section class="level" style="--lc:${lv.color}">
-          <div class="level-h"><span class="lvnum">${li}</span><div><h3>${lv.title}</h3><p>${lv.blurb}</p></div><span class="lvprog">${d}/${lv.lessons.length}${levelDone(lv) ? ' 🏅' : ''}</span></div>
-          <ol class="trace">${lv.lessons.map((l) => `<li class="${S.done[l.id] ? 'done' : (nxt && nxt.id === l.id ? 'next' : '')}"><a href="#/lesson/${l.id}"><span class="tnode">${S.done[l.id] ? '✓' : l.num}</span><span class="lt">${l.title}</span><span class="lm">${l.mins} min${l.labs && l.labs.length ? ' · 🧪 lab' : ''}</span></a></li>`).join('')}</ol>
+        const d = lv.lessons.filter((l) => S.done[l.id]).length; const full = levelDone(lv);
+        return `<section class="level spot rv${full ? ' complete' : ''}" style="--lc:${lv.color}">
+          <div class="level-h"><span class="lvnum">${li}</span><div><h3>${lv.title}</h3><p>${lv.blurb}</p></div><span class="lvprog">${d}/${lv.lessons.length}</span><span class="lvbadge" title="${full ? 'Badge earned' : 'Badge: complete every lesson in this level'}" aria-label="${full ? 'Badge earned' : 'Badge not earned yet'}">${lv.badge}</span></div>
+          <div class="lvbar" aria-hidden="true"><i style="width:${Math.round(d / lv.lessons.length * 100)}%"></i></div>
+          <ol class="trace">${lv.lessons.map((l, i) => { const isNext = nxt && nxt.id === l.id; return `<li class="${S.done[l.id] ? 'done' : (isNext ? 'next' : '')}" style="--i:${i}"><a href="#/lesson/${l.id}"><span class="tnode">${S.done[l.id] ? '✓' : l.num}</span><span class="lt">${l.title}</span>${isNext ? '<span class="upnext">Up next</span>' : ''}<span class="lm">${l.mins} min${l.labs && l.labs.length ? ' · 🧪 lab' : ''}</span></a></li>`; }).join('')}</ol>
         </section>`; }).join('')}</div>`;
+    FX.reveal(app);
+    $$('.hero-stats [data-count]', app).forEach((b, i) => setTimeout(() => FX.countUp(b, 0, +b.dataset.count, 1100), 250 + i * 120));
+    const art = $('.hero-art', app);
+    art.addEventListener('click', (e) => FX.burst(e.clientX, e.clientY, { count: 30 }));
   }
   function heroArt() {
-    return `<svg viewBox="0 0 320 260"><defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs>
-      <rect x="30" y="40" width="160" height="110" rx="12" class="pcb-green"/><rect x="45" y="50" width="130" height="12" rx="2" class="hdr"/><rect x="60" y="80" width="40" height="40" rx="4" class="chip-dark"/>
-      <rect x="200" y="120" width="70" height="110" rx="8" class="pcb-dark"/><rect x="212" y="130" width="46" height="34" rx="3" class="shield"/>
-      <path d="M190 95 C 230 95, 210 140, 235 140" class="hero-wire"/><path d="M100 150 C 100 200, 160 210, 200 200" class="hero-wire"/>
-      <circle cx="80" cy="200" r="16" class="hero-led"/><path d="M80 216 V240 M88 216 V236" class="leg"/>
-      <circle cx="270" cy="60" r="6" fill="url(#hg)"/><circle cx="20" cy="220" r="4" fill="url(#hg)"/></svg>`;
+    const leds = [['#ff4d6d', 0], ['#ffc83d', 0.45], ['#19d3c5', 0.9]];
+    const pins = (n, x, y, dx, w, h) => Array.from({ length: n }, (_, i) => `<rect x="${x + i * dx}" y="${y}" width="${w}" height="${h}" rx=".8" fill="#d4af37"/>`).join('');
+    return `<svg viewBox="0 0 440 360">
+      <defs>
+        <radialGradient id="hglow"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.5"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></radialGradient>
+        <linearGradient id="hsheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <pattern id="hholes" width="10" height="10" patternUnits="userSpaceOnUse"><rect x="3.5" y="3.5" width="3" height="3" rx=".6" fill="#3a3a3a" opacity=".5"/></pattern>
+        ${leds.map(([c], i) => `<radialGradient id="hl${i}"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}
+      </defs>
+      <circle cx="220" cy="178" r="175" fill="url(#hglow)" opacity=".55"/>
+      <g class="h-orbit"><circle cx="220" cy="178" r="168" class="h-ring"/><circle cx="388" cy="178" r="5" class="h-electron"/><circle cx="52" cy="178" r="3.5" class="h-electron e2"/></g>
+      <g class="h-board" transform="translate(30 58) rotate(-4)">
+        <rect width="214" height="142" rx="12" fill="#1f7a4a"/><rect width="214" height="142" rx="12" fill="url(#hsheen)"/>
+        <circle cx="10" cy="10" r="4" fill="#e8dfb8"/><circle cx="204" cy="10" r="4" fill="#e8dfb8"/><circle cx="10" cy="132" r="4" fill="#e8dfb8"/><circle cx="204" cy="132" r="4" fill="#e8dfb8"/>
+        <rect x="20" y="8" width="174" height="18" rx="2" fill="#14171f"/>${pins(20, 24, 11, 8.5, 4, 4)}${pins(20, 24, 19, 8.5, 4, 4)}
+        <rect x="30" y="46" width="56" height="56" rx="5" fill="#20242e"/><text x="58" y="78" text-anchor="middle" font-size="9" font-weight="700" fill="#8a93ad" font-family="system-ui,sans-serif">BCM</text>
+        <rect x="102" y="50" width="36" height="24" rx="3" fill="#20242e"/>
+        <rect x="178" y="38" width="44" height="26" rx="3" fill="#c9ced8"/><rect x="178" y="72" width="44" height="26" rx="3" fill="#c9ced8"/><rect x="176" y="106" width="46" height="28" rx="3" fill="#b9bfc9"/>
+        <circle cx="150" cy="116" r="3.5" fill="#3ddc84" class="h-blink"/><circle cx="160" cy="116" r="3.5" fill="#ff4d4d"/>
+        <text x="30" y="128" font-size="11" font-weight="800" fill="#cfe9d9" font-family="system-ui,sans-serif">Raspberry Pi</text>
+      </g>
+      <g class="h-board" transform="translate(300 36) rotate(5)">
+        <rect width="88" height="152" rx="8" fill="#1d2333"/><rect width="88" height="152" rx="8" fill="url(#hsheen)"/>
+        <path d="M16 9 h10 v-4 h10 v4 h10 v-4 h10 v4 h10" fill="none" stroke="#8a909c" stroke-width="2"/>
+        <rect x="12" y="16" width="64" height="52" rx="3" fill="#c0c6d0"/><text x="44" y="46" text-anchor="middle" font-size="12" font-weight="800" fill="#2a2f3d" font-family="system-ui,sans-serif">ESP32</text>
+        ${Array.from({ length: 14 }, (_, i) => `<rect x="-5" y="${22 + i * 9}" width="9" height="4" fill="#d4af37"/><rect x="84" y="${22 + i * 9}" width="9" height="4" fill="#d4af37"/>`).join('')}
+        <circle cx="22" cy="118" r="4" fill="#4aa3ff" class="h-blink" style="animation-duration:.9s"/><rect x="31" y="140" width="26" height="14" rx="2" fill="#c9ced8"/>
+      </g>
+      <g transform="translate(68 236)">
+        <rect width="304" height="94" rx="9" fill="#f2efe6" stroke="#d8d2c0"/>
+        <path d="M12 8 H292" stroke="#d33" stroke-width="2"/><path d="M12 86 H292" stroke="#36c" stroke-width="2"/>
+        <rect x="10" y="14" width="284" height="10" fill="url(#hholes)"/><rect x="10" y="26" width="284" height="20" fill="url(#hholes)"/><rect x="0" y="45" width="304" height="5" fill="#d8d2c0"/><rect x="10" y="52" width="284" height="20" fill="url(#hholes)"/><rect x="10" y="74" width="284" height="10" fill="url(#hholes)"/>
+        ${leds.map((_, i) => { const x = 92 + i * 60; return `<g transform="translate(${x - 34} 56)"><path d="M0 4 H8 M22 4 H30" stroke="#9aa0aa" stroke-width="2"/><rect x="7" y="0" width="16" height="8" rx="3" fill="#e6cfa8"/><rect x="11" y="0" width="2" height="8" fill="#a52a2a"/><rect x="15" y="0" width="2" height="8" fill="#a52a2a"/><rect x="18" y="0" width="2" height="8" fill="#8b4513"/></g>`; }).join('')}
+      </g>
+      ${leds.map(([c, d], i) => { const x = 160 + i * 60; return `<g class="h-led" style="--d:${d}s" transform="translate(${x} 222)">
+        <circle class="halo" r="30" fill="url(#hl${i})"/>
+        <path d="M-4 16 V44 M4 16 V40" stroke="#9aa0aa" stroke-width="2.2"/>
+        <g class="lens"><path d="M-9 14 V0 a9 9 0 0 1 18 0 V14 Z" fill="${c}"/><rect x="-11" y="13" width="22" height="4" rx="1" fill="${c}"/></g>
+        <ellipse cx="-3" cy="-1" rx="2.2" ry="4" fill="#fff" opacity=".55"/></g>`; }).join('')}
+      <path d="M120 70 C 118 18, 14 26, 18 170 S 96 268, 146 268" class="h-wire" stroke="#ff6b6b"/>
+      <path d="M302 132 C 256 146, 270 226, 232 268" class="h-wire" stroke="#ffc83d"/>
+      <path d="M392 112 C 438 160, 424 262, 352 280" class="h-wire" stroke="#4aa3ff"/>
+      <path d="M120 70 C 118 18, 14 26, 18 170 S 96 268, 146 268" class="h-current"/>
+      <path d="M302 132 C 256 146, 270 226, 232 268" class="h-current" style="animation-duration:.9s"/>
+      <path d="M392 112 C 438 160, 424 262, 352 280" class="h-current" style="animation-duration:1.3s"/>
+      ${[[54, 30, 0, '#ffc83d'], [404, 22, 0.8, 'var(--acc2)'], [26, 318, 1.6, 'var(--acc)'], [418, 318, 0.4, '#ffc83d'], [236, 14, 1.2, 'var(--acc)']].map(([x, y, d, c]) => `<g transform="translate(${x} ${y})"><path class="h-twk" style="animation-delay:${d}s;fill:${c}" d="M0 -9 L2.2 -2.2 L9 0 L2.2 2.2 L0 9 L-2.2 2.2 L-9 0 L-2.2 -2.2 Z"/></g>`).join('')}
+    </svg>`;
   }
 
   function lesson(id) {
@@ -153,63 +240,67 @@
       <nav class="pnav">${prev ? `<a href="#/lesson/${prev.id}">← ${prev.num} ${prev.title}</a>` : '<span></span>'}${next ? `<a href="#/lesson/${next.id}">${next.num} ${next.title} →</a>` : ''}</nav>
     </article>`;
     hydrate(app, ctx);
+    $('#readbar').style.setProperty('--lc', L.lv.color);
     // quiz logic
     const state = S.quiz[id] || (S.quiz[id] = {}); const solved = new Set();
+    const okColors = () => [L.lv.color, getComputedStyle(document.documentElement).getPropertyValue('--ok').trim() || '#3ddc84', '#ffc83d'];
     $$('.qq', app).forEach((qEl) => {
       const qi = +qEl.dataset.qi; const q = qs[qi]; let tried = false;
       if (S.done[id]) { solved.add(qi); qEl.classList.add('solved'); qEl.querySelector(`.opt[data-oi="${q.a}"]`).classList.add('right'); qEl.querySelector('.qexp').innerHTML = inline(q.e || ''); }
       $$('.opt', qEl).forEach((b) => b.addEventListener('click', () => {
         if (qEl.classList.contains('solved')) return;
         const oi = +b.dataset.oi; const ok = oi === q.a;
-        if (!tried) { tried = true; if (state[qi] === undefined) { state[qi] = ok; save(); if (ok) addXP(10, 'first-try answer'); } }
+        if (!tried) { tried = true; if (state[qi] === undefined) { state[qi] = ok; save(); if (ok) addXP(10, 'first-try answer', b); } }
         b.classList.add(ok ? 'right' : 'wrong'); b.disabled = !ok;
+        if (ok) { b.classList.add('pop'); FX.burstAt(b, { count: 18, colors: okColors() }); }
         qEl.querySelector('.qexp').innerHTML = ok ? '<b class="ok-t">Correct.</b> ' + inline(q.e || '') : '<b class="bad">Not quite.</b> ' + inline((q.x && q.x[oi]) || 'Have another look and try again.');
-        if (ok) { qEl.classList.add('solved'); solved.add(qi); if (solved.size === qs.length && !S.done[id]) { const c = $('.complete', app); c.disabled = false; $('.cmsg', app).textContent = 'Nice work. You can complete the lesson.'; } }
+        if (ok) { qEl.classList.add('solved'); solved.add(qi); if (solved.size === qs.length && !S.done[id]) { const c = $('.complete', app); c.disabled = false; c.classList.add('charged'); c.textContent = '⚡ Complete lesson'; $('.cmsg', app).textContent = 'All correct. The lesson is charged up: complete it!'; } }
       }));
     });
-    $('.complete', app).addEventListener('click', () => {
-      if (!S.done[id]) { S.done[id] = Date.now(); save(); addXP(100, 'lesson complete'); if (levelDone(L.lv)) setTimeout(() => toast('🏅 Level ' + L.level + ' badge earned: ' + L.lv.title), 1600); }
+    const cBtn = $('.complete', app);
+    if (!S.done[id] && !qs.length) cBtn.classList.add('charged');
+    cBtn.addEventListener('click', () => {
+      if (!S.done[id]) {
+        S.done[id] = Date.now(); save(); addXP(100, 'lesson complete', cBtn);
+        FX.burstAt(cBtn, { count: 36, colors: okColors() });
+        const lvUp = levelDone(L.lv); const all = lessons.every((l) => S.done[l.id]);
+        if (lvUp) {
+          setTimeout(() => FX.celebrate({
+            icon: L.lv.badge, color: L.lv.color, kicker: 'Level ' + L.level + ' complete',
+            title: L.lv.title,
+            text: all ? 'That was the last one. Every level is powered up and your certificate is unlocked!' : 'Badge earned! You powered up a whole level. The next one is ready when you are.',
+            button: all ? '🎓 See my certificate' : 'Keep going →',
+          }).then((go) => { if (all && go) location.hash = '#/me'; }), 650);
+        } else FX.confetti({ count: 70, colors: [L.lv.color] });
+      }
       location.hash = next ? '#/lesson/' + next.id : '#/me';
     });
   }
 
   function tools(sub) {
-    const T = [
-      ['sandbox:esp32', '⚡', 'ESP32 workbench', 'Free-play simulator: LEDs, button, potentiometer, logic analyzer.'],
-      ['sandbox:pi', '🍓', 'Raspberry Pi workbench', 'Free-play gpiozero simulator.'],
-      ['pinoutPi', '📍', 'Pi GPIO header map', 'Every pin of the 40-pin header, explained.'],
-      ['pinsEsp32', '🧭', 'ESP32 pin picker', 'Which pins are safe for what.'],
-      ['terminal', '⌨️', 'Linux terminal practice', 'A safe pretend Pi to learn the command line.'],
-      ['ohm', 'Ω', "Ohm's law", 'Solve voltage, current or resistance.'],
-      ['ledcalc', '💡', 'LED resistor', 'Pick the right resistor every time.'],
-      ['colorcode', '🎨', 'Resistor colour code', 'Read the stripes.'],
-      ['breadboard', '🔌', 'Breadboard explorer', 'See which holes are connected.'],
-      ['divider', '➗', 'Voltage divider', 'Safely bring 5 V signals down to 3.3 V.'],
-      ['pwm', '〰️', 'PWM visualiser', 'How fast switching fakes analog.'],
-      ['binary', '🔢', 'Bits & bytes', 'Binary, decimal, hex.'],
-      ['mqtt', '📡', 'MQTT playground', 'Topics, wildcards, retained messages.'],
-      ['power', '🔋', 'Battery life', 'Estimate how long a sensor will last.'],
-    ];
+    const T = TOOLS;
     if (sub) {
       const t = T.find((x) => x[0] === sub); if (!t) return notFound();
       app.innerHTML = `<div class="page"><nav class="crumbs"><a href="#/tools">Tools</a> › ${t[2]}</nav><h1 tabindex="-1">${t[1]} ${t[2]}</h1><p class="lead">${t[3]}</p><div class="embed" data-w="${t[0].split(':')[0]}" data-a="${t[0].split(':')[1] || ''}"></div></div>`;
       return hydrate(app, { id: 'tool', cb: 0, labs: [] });
     }
     app.innerHTML = `<div class="page"><h1 tabindex="-1">Workbench & tools</h1><p class="lead">Everything works offline. Bookmark this page for your projects.</p>
-      <div class="tool-grid">${T.map((t) => `<a class="tcard" href="#/tools/${t[0]}"><span class="ti">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></a>`).join('')}</div></div>`;
+      <div class="tool-grid">${T.map((t) => `<a class="tcard spot" href="#/tools/${t[0]}"><span class="ti">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></a>`).join('')}</div></div>`;
   }
 
-  function glossary() {
+  function glossary(term) {
     app.innerHTML = `<div class="page"><h1 tabindex="-1">Glossary</h1><input class="search" type="search" placeholder="Search ${C.glossary.length} terms…" aria-label="Search glossary"><dl class="gloss"></dl></div>`;
     const dl = $('.gloss', app);
     const draw = (q) => { q = (q || '').toLowerCase(); dl.innerHTML = C.glossary.filter(([t, d]) => !q || (t + d).toLowerCase().includes(q)).map(([t, d]) => `<div><dt>${t}</dt><dd>${inline(d)}</dd></div>`).join('') || '<p>No matches.</p>'; };
-    $('.search', app).addEventListener('input', (e) => draw(e.target.value)); draw();
+    const box = $('.search', app); box.addEventListener('input', (e) => draw(e.target.value));
+    if (term) { try { box.value = decodeURIComponent(term); } catch (e) { box.value = term; } }
+    draw(box.value);
   }
 
   function fixit(treeId, nodeId) {
     if (!treeId) {
       app.innerHTML = `<div class="page"><h1 tabindex="-1">Fix it: troubleshooter</h1><p class="lead">Answer a few questions and get to the cause. These cover the problems beginners hit most.</p>
-        <div class="tool-grid">${Object.entries(C.trees).map(([k, t]) => `<a class="tcard" href="#/fix/${k}"><span class="ti">${t.icon}</span><b>${t.title}</b></a>`).join('')}</div></div>`;
+        <div class="tool-grid">${Object.entries(C.trees).map(([k, t]) => `<a class="tcard spot" href="#/fix/${k}"><span class="ti">${t.icon}</span><b>${t.title}</b></a>`).join('')}</div></div>`;
       return;
     }
     const T = C.trees[treeId]; if (!T) return notFound();
@@ -223,13 +314,12 @@
 
   function me() {
     const doneN = lessons.filter((l) => S.done[l.id]).length; const all = doneN === lessons.length;
-    const labsTotal = lessons.reduce((a, l) => a + (l.labs ? l.labs.length : 0), 0);
     app.innerHTML = `<div class="page"><h1 tabindex="-1">Your progress</h1>
-      <div class="stats"><div><b>${doneN}/${lessons.length}</b><span>lessons</span></div><div><b>${Object.keys(S.labs).length}/${labsTotal}</b><span>labs</span></div><div><b>${S.xp}</b><span>XP</span></div><div><b>${C.levels.filter(levelDone).length}/${C.levels.length}</b><span>badges</span></div></div>
-      <h2>Badges</h2><div class="badges">${C.levels.map((lv, i) => `<div class="badge ${levelDone(lv) ? 'got' : ''}" style="--lc:${lv.color}"><span>${lv.badge}</span><b>${lv.title}</b><small>${levelDone(lv) ? 'Earned' : lv.lessons.filter((l) => S.done[l.id]).length + '/' + lv.lessons.length}</small></div>`).join('')}</div>
+      <div class="stats"><div><b><i class="n" data-count="${doneN}">0</i>/${lessons.length}</b><span>lessons</span></div><div><b><i class="n" data-count="${Object.keys(S.labs).length}">0</i>/${labsTotal}</b><span>labs</span></div><div><b><i class="n" data-count="${S.xp}">0</i></b><span>XP</span></div><div><b><i class="n" data-count="${C.levels.filter(levelDone).length}">0</i>/${C.levels.length}</b><span>badges</span></div></div>
+      <h2>Badges</h2><div class="badges">${C.levels.map((lv, i) => `<div class="badge ${levelDone(lv) ? 'got' : ''}" style="--lc:${lv.color}"><span>${lv.badge}</span><b>${lv.title}</b><small>${levelDone(lv) ? 'Earned' : lv.lessons.filter((l) => S.done[l.id]).length + '/' + lv.lessons.length}</small>${levelDone(lv) ? '' : `<span class="mini" aria-hidden="true"><i style="width:${Math.round(lv.lessons.filter((l) => S.done[l.id]).length / lv.lessons.length * 100)}%"></i></span>`}</div>`).join('')}</div>
       <h2>Certificate</h2>
       ${all ? `<label class="namefield">Name for your certificate <input class="nm" value="${esc(S.name || '')}" placeholder="Your name"></label><button class="btn primary print">🖨 Print / save as PDF</button>` : `<p>Complete all ${lessons.length} lessons to unlock your certificate. ${lessons.length - doneN} to go.</p>`}
-      <div class="cert ${all ? '' : 'locked'}"><div class="cert-in"><small>Certificate of completion</small><h2 class="cn">${esc(S.name || 'Your Name')}</h2><p>has completed all ${lessons.length} lessons and ${C.levels.length} levels of</p><h3>${C.title}</h3><p class="fs">Electronics fundamentals · ESP32 &amp; MicroPython · Raspberry Pi &amp; Linux · Sensors &amp; protocols · IoT &amp; MQTT · Low power, reliability &amp; security</p><p class="fs">${new Date().toLocaleDateString()}</p></div></div>
+      <div class="cert ${all ? '' : 'locked'}"><div class="cert-in"><div class="seal" aria-hidden="true">⚡</div><small>Certificate of completion</small><h2 class="cn">${esc(S.name || 'Your Name')}</h2><p>has completed all ${lessons.length} lessons and ${C.levels.length} levels of</p><h3>${C.title}</h3><p class="fs">Electronics fundamentals · ESP32 &amp; MicroPython · Raspberry Pi &amp; Linux · Sensors &amp; protocols · IoT &amp; MQTT · Low power, reliability &amp; security</p><p class="fs">${new Date().toLocaleDateString()}</p></div></div>
       <h2>Settings</h2>
       <div class="settings">
         <div><b>Theme</b> <button class="btn small th" data-t="light">Light</button><button class="btn small th" data-t="dark">Dark</button><button class="btn small th" data-t="">Match device</button></div>
@@ -238,6 +328,7 @@
         <div><b>Start over</b> <button class="btn small danger rst">Reset all progress</button></div>
         <p class="fs">Progress is saved only in this browser on this device. Nothing is sent anywhere. Export a backup file to move to another device.</p>
       </div></div>`;
+    $$('.stats .n', app).forEach((b, i) => setTimeout(() => FX.countUp(b, 0, +b.dataset.count, 900), 150 + i * 90));
     const nm = $('.nm', app); if (nm) nm.addEventListener('input', () => { S.name = nm.value; save(); $('.cn', app).textContent = nm.value || 'Your Name'; });
     const pr = $('.print', app); if (pr) pr.addEventListener('click', () => window.print());
     $$('.th', app).forEach((b) => b.addEventListener('click', () => { S.theme = b.dataset.t || null; save(); applyPrefs(); }));
@@ -254,11 +345,102 @@
     const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
     const r = parts[0] || '';
     setNav(r === 'lesson' ? '' : r);
-    if (r === '') home(); else if (r === 'lesson') lesson(parts[1]); else if (r === 'tools') tools(parts[1]); else if (r === 'glossary') glossary(); else if (r === 'fix') fixit(parts[1], parts[2]); else if (r === 'me') me(); else notFound();
+    closePalette(true);
+    if (r === '') home(); else if (r === 'lesson') lesson(parts[1]); else if (r === 'tools') tools(parts[1]); else if (r === 'glossary') glossary(parts[1]); else if (r === 'fix') fixit(parts[1], parts[2]); else if (r === 'me') me(); else notFound();
     renderHeader(); window.scrollTo(0, 0);
+    app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
+    readOn = r === 'lesson' && !!byId[parts[1]]; $('#readbar').classList.toggle('on', readOn); onScroll();
     const h1 = $('h1', app); if (h1) h1.focus({ preventScroll: true });
     document.title = (h1 ? h1.textContent.replace(/\s+/g, ' ').trim() + ' · ' : '') + C.title;
   }
+
+  /* ---------------- reading progress ---------------- */
+  let readOn = false;
+  function onScroll() {
+    if (!readOn) return;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    $('#readbar').style.setProperty('--rp', max > 0 ? Math.min(1, Math.max(0, scrollY / max)).toFixed(4) : 0);
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+
+  /* ---------------- quick search (Ctrl/⌘ K or /) ---------------- */
+  let palEl = null, palPrev = null;
+  const plain = (s) => String(s).replace(/`|\*\*/g, '');
+  function palIndex() {
+    const it = [];
+    lessons.forEach((l) => it.push({ k: 'Lesson', ic: l.num, c: l.lv.color, t: l.title, s: 'Level ' + l.level + ' · ' + l.lv.title + (S.done[l.id] ? ' · ✓ done' : ''), href: '#/lesson/' + l.id, hay: [l.title, l.lv.title, ...(l.goals || [])].join(' ') }));
+    TOOLS.forEach((t) => it.push({ k: 'Tool', ic: t[1], t: t[2], s: t[3], href: '#/tools/' + t[0] }));
+    Object.entries(C.trees).forEach(([k, t]) => it.push({ k: 'Fix it', ic: t.icon, t: t.title, s: 'Step-by-step troubleshooter', href: '#/fix/' + k }));
+    it.push({ k: 'Page', ic: '🗺', t: 'Learning map', s: 'All levels and lessons', href: '#/' }, { k: 'Page', ic: '🏅', t: 'Your progress', s: 'Badges, certificate, settings, backup', href: '#/me' });
+    it.push({ k: 'Action', ic: '🌗', t: 'Switch light / dark theme', s: 'Saved on this device', act: () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyPrefs(); } });
+    C.glossary.forEach(([t, d]) => it.push({ k: 'Term', ic: '📖', t, s: plain(d), href: '#/glossary/' + encodeURIComponent(t) }));
+    return it;
+  }
+  function palSearch(idx, q) {
+    q = q.trim().toLowerCase();
+    if (!q) { const n = nextLesson(); const n0 = n ? idx.filter((x) => x.href === '#/lesson/' + n.id).map((x) => Object.assign({}, x, { k: 'Up next' })) : []; return n0.concat(idx.filter((x) => x.k === 'Page' || x.k === 'Action' || x.k === 'Tool')); }
+    const words = q.split(/\s+/); const bonus = { Lesson: 8, Tool: 6, 'Fix it': 5, Page: 4, Action: 4, Term: 0 };
+    return idx.map((x) => {
+      const t = x.t.toLowerCase(); const hay = t + ' ' + (x.hay || x.s).toLowerCase();
+      if (!words.every((w) => hay.includes(w))) return null;
+      let sc = bonus[x.k] || 0; if (t === q) sc += 200; else if (t.startsWith(q)) sc += 100; else if (t.includes(q)) sc += 60;
+      words.forEach((w) => { if (t.includes(w)) sc += 12; });
+      return [sc, x];
+    }).filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 40).map((x) => x[1]);
+  }
+  function palMark(text, q) {
+    let h = esc(text); const ws = q.trim().split(/\s+/).filter((w) => w.length > 0).map((w) => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (ws.length) h = h.replace(new RegExp('(' + ws.join('|') + ')', 'gi'), '<mark>$1</mark>');
+    return h;
+  }
+  function openPalette() {
+    if (palEl) return;
+    palPrev = document.activeElement; const idx = palIndex();
+    palEl = document.createElement('div'); palEl.className = 'pal';
+    palEl.innerHTML = `<div class="pal-box" role="dialog" aria-modal="true" aria-label="Search the academy">
+      <div class="pal-in"><span aria-hidden="true">🔍</span><input type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-label="Search lessons, tools and terms" placeholder="Search lessons, tools, terms…" spellcheck="false" autocomplete="off"><kbd>esc</kbd></div>
+      <ul class="pal-list" id="pal-list" role="listbox" aria-label="Results"></ul>
+      <div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span><span style="margin-left:auto">${lessons.length} lessons · ${TOOLS.length} tools · ${C.glossary.length} terms</span></div></div>`;
+    document.body.appendChild(palEl);
+    const inp = $('input', palEl), list = $('.pal-list', palEl); let res = [], sel = 0;
+    const mark = () => {
+      $$('[role=option]', list).forEach((li, i) => li.setAttribute('aria-selected', i === sel ? 'true' : 'false'));
+      const cur = $('#pal-' + sel, list);
+      if (cur) { inp.setAttribute('aria-activedescendant', cur.id); cur.scrollIntoView({ block: 'nearest' }); } else inp.removeAttribute('aria-activedescendant');
+    };
+    const draw = () => {
+      res = palSearch(idx, inp.value); sel = 0;
+      list.innerHTML = res.length ? res.map((x, i) => `<li role="option" id="pal-${i}" data-i="${i}" aria-selected="false"><span class="pal-ic" style="--c:${x.c || 'var(--acc)'}" aria-hidden="true">${esc(String(x.ic))}</span><span class="pal-m"><span class="pal-t">${palMark(x.t, inp.value)}</span><span class="pal-s">${esc(x.s)}</span></span><span class="pal-k">${x.k}</span></li>`).join('')
+        : '<li class="pal-none">No matches. Try “LED”, “I2C” or “resistor”.</li>';
+      mark();
+    };
+    const go = (i) => { const x = res[i]; if (!x) return; closePalette(true); if (x.act) { x.act(); toast('Theme switched'); return; } if (location.hash === x.href) route(); else location.hash = x.href; };
+    inp.addEventListener('input', draw);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(res.length - 1, sel + 1); mark(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
+      else if (e.key === 'Enter') { e.preventDefault(); go(sel); }
+      else if (e.key === 'Escape') { e.preventDefault(); closePalette(); }
+      else if (e.key === 'Tab') e.preventDefault();
+    });
+    list.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) go(+li.dataset.i); });
+    list.addEventListener('mousemove', (e) => { const li = e.target.closest('[data-i]'); if (li && +li.dataset.i !== sel) { sel = +li.dataset.i; mark(); } });
+    palEl.addEventListener('mousedown', (e) => { if (e.target === palEl) { e.preventDefault(); closePalette(); } });
+    draw(); inp.focus();
+  }
+  function closePalette(navigating) {
+    if (!palEl) return; palEl.remove(); palEl = null;
+    if (!navigating && palPrev && palPrev.focus && document.contains(palPrev)) palPrev.focus({ preventScroll: true });
+  }
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const kb = $('.kbtn kbd'); if (kb) kb.textContent = isMac ? '⌘K' : 'Ctrl K';
+  $('.kbtn').addEventListener('click', openPalette);
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); if (palEl) closePalette(); else openPalette(); return; }
+    const a = document.activeElement; const typing = a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
+    if (e.key === '/' && !palEl && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('.cele')) { e.preventDefault(); openPalette(); }
+  });
+
   window.addEventListener('hashchange', route);
   route();
   window.__app = { S, lessons, md };

@@ -81,6 +81,7 @@ def main():
     html = (SRC / 'shell.html').read_text(encoding='utf-8')
     html = html.replace('/*CSS*/', (SRC / 'style.css').read_text(encoding='utf-8'))
     html = html.replace('<script>/*SIM*/</script>', '<script>' + safe((SRC / 'sim.js').read_text(encoding='utf-8')) + '</script>')
+    html = html.replace('<script>/*FX*/</script>', '<script>' + safe((SRC / 'fx.js').read_text(encoding='utf-8')) + '</script>')
     html = html.replace('<script>/*WIDGETS*/</script>', '<script>' + safe((SRC / 'widgets.js').read_text(encoding='utf-8')) + '</script>')
     html = html.replace('<script>/*CONTENT*/</script>', '<script>' + safe(labs_src) + '</script>\n<script>' + safe((SRC / 'trees.js').read_text(encoding='utf-8')) + '</script>\n<script>' + safe(content_js) + '</script>')
     html = html.replace('<script>/*ENGINE*/</script>', '<script>' + safe((SRC / 'engine.js').read_text(encoding='utf-8')) + '</script>')
